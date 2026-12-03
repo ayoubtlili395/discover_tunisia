@@ -6,6 +6,7 @@ class Site {
   final String categorie;
   final double latitude;
   final double longitude;
+  final String image;
   final String source;
 
   const Site({
@@ -16,6 +17,7 @@ class Site {
     required this.categorie,
     required this.latitude,
     required this.longitude,
+    this.image = '',
     this.source = '',
   });
 }

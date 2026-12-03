@@ -16,37 +16,28 @@ class _SitesListScreenState extends State<SitesListScreen> {
   String? categorie;
 
   List<Site> get results {
-    return sitesData.where((s) {
+    final list = sitesData.where((s) {
       final okNom = s.nom.toLowerCase().contains(query.toLowerCase());
       final okGov = gouvernorat == null || s.gouvernorat == gouvernorat;
       final okCat = categorie == null || s.categorie == categorie;
       return okNom && okGov && okCat;
     }).toList();
+    list.sort((a, b) => a.nom.compareTo(b.nom));
+    return list;
   }
 
-  Widget dropdown(String label, List<String> items, String? value,
-      Function(String?) onChanged) {
-    return DropdownButtonFormField<String>(
-      value: value,
-      isExpanded: true,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-      ),
-      items: [
-        const DropdownMenuItem<String>(value: null, child: Text('Tous')),
-        ...items.map((e) => DropdownMenuItem(value: e, child: Text(e))),
-      ],
-      onChanged: (v) => onChanged(v),
-    );
+  void reset() {
+    setState(() {
+      query = '';
+      gouvernorat = null;
+      categorie = null;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final gouvernorats = sitesData.map((s) => s.gouvernorat).toSet().toList();
-    final categories = sitesData.map((s) => s.categorie).toSet().toList();
-    gouvernorats.sort();
-    categories.sort();
+    final gouvernorats = sitesData.map((s) => s.gouvernorat).toSet().toList()..sort();
+    final categories = sitesData.map((s) => s.categorie).toSet().toList()..sort();
     final list = results;
 
     return Scaffold(
@@ -64,26 +55,68 @@ class _SitesListScreenState extends State<SitesListScreen> {
               onChanged: (v) => setState(() => query = v),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               children: [
-                Expanded(
-                  child: dropdown('Gouvernorat', gouvernorats, gouvernorat,
-                          (v) => setState(() => gouvernorat = v)),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: const Text('Tous'),
+                    selected: categorie == null,
+                    onSelected: (_) => setState(() => categorie = null),
+                  ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: dropdown('Catégorie', categories, categorie,
-                          (v) => setState(() => categorie = v)),
-                ),
+                for (final c in categories)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(c),
+                      selected: categorie == c,
+                      onSelected: (_) => setState(() => categorie = c),
+                    ),
+                  ),
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: DropdownButtonFormField<String>(
+              value: gouvernorat,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Gouvernorat',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                const DropdownMenuItem<String>(value: null, child: Text('Tous')),
+                ...gouvernorats.map(
+                      (e) => DropdownMenuItem(value: e, child: Text(e)),
+                ),
+              ],
+              onChanged: (v) => setState(() => gouvernorat = v),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text('${list.length} site(s)'),
+          ),
           Expanded(
             child: list.isEmpty
-                ? const Center(child: Text('Aucun site trouvé.'))
+                ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Aucun site trouvé.'),
+                  TextButton(
+                    onPressed: reset,
+                    child: const Text('Réinitialiser les filtres'),
+                  ),
+                ],
+              ),
+            )
                 : ListView(
               children: list.map((s) => SiteCard(site: s)).toList(),
             ),
