@@ -1,68 +1,102 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../data/sites_data.dart';
 import '../models/site.dart';
-import '../services/favorites_service.dart';
+import '../services/itineraries_service.dart';
 import 'site_card.dart';
 
-class SiteDetailScreen extends StatelessWidget {
-  final Site site;
-  const SiteDetailScreen({super.key, required this.site});
+class ItineraryDetailScreen extends StatelessWidget {
+  final String itineraryId;
+  const ItineraryDetailScreen({super.key, required this.itineraryId});
 
-  Future<void> openMap(BuildContext context) async {
-    final url = Uri.parse(
-        'https://www.google.com/maps/search/?api=1&query=${site.latitude},${site.longitude}');
-    final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
-    if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible d’ouvrir la carte.')),
-      );
-    }
+  void pickSite(BuildContext context, List<String> alreadyIn) {
+    final available = sitesData.where((s) => !alreadyIn.contains(s.id)).toList();
+
+    showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) {
+        if (available.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('Tous les sites sont déjà dans cet itinéraire.'),
+          );
+        }
+        return ListView(
+          children: available.map((s) {
+            return ListTile(
+              leading: Icon(iconForCategory(s.categorie)),
+              title: Text(s.nom),
+              subtitle: Text(s.gouvernorat),
+              onTap: () {
+                itinerariesService.addSite(itineraryId, s.id);
+                Navigator.pop(sheetContext);
+              },
+            );
+          }).toList(),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(site.nom),
-        actions: [
-          ListenableBuilder(
-            listenable: favoritesService,
-            builder: (context, child) {
-              final fav = favoritesService.isFavorite(site.id);
-              return IconButton(
-                icon: Icon(fav ? Icons.favorite : Icons.favorite_border),
-                onPressed: () => favoritesService.toggle(site.id),
-              );
-            },
+    return ListenableBuilder(
+      listenable: itinerariesService,
+      builder: (context, child) {
+        final it = itinerariesService.find(itineraryId);
+
+        if (it == null) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: const Center(child: Text('Itinéraire introuvable.')),
+          );
+        }
+
+        final sites = <Site>[];
+        for (final id in it.siteIds) {
+          for (final s in sitesData) {
+            if (s.id == id) sites.add(s);
+          }
+        }
+
+        return Scaffold(
+          appBar: AppBar(title: Text(it.nom)),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: () => pickSite(context, it.siteIds),
+            icon: const Icon(Icons.add_location_alt),
+            label: const Text('Ajouter un site'),
           ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Center(
-            child: CircleAvatar(
-              radius: 50,
-              child: Icon(iconForCategory(site.categorie), size: 50),
+          body: sites.isEmpty
+              ? const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'Aucun site dans cet itinéraire.\nAppuyez sur « Ajouter un site ».',
+                textAlign: TextAlign.center,
+              ),
             ),
+          )
+              : ReorderableListView(
+            padding: const EdgeInsets.only(bottom: 90),
+            onReorder: (oldIndex, newIndex) {
+              itinerariesService.reorder(it.id, oldIndex, newIndex);
+            },
+            children: [
+              for (int i = 0; i < sites.length; i++)
+                ListTile(
+                  key: ValueKey(sites[i].id),
+                  leading: CircleAvatar(child: Text('${i + 1}')),
+                  title: Text(sites[i].nom),
+                  subtitle: Text(sites[i].gouvernorat),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete),
+                    onPressed: () =>
+                        itinerariesService.removeSite(it.id, sites[i].id),
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(height: 16),
-          Text(site.nom, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 4),
-          Text('${site.gouvernorat} • ${site.categorie}'),
-          const SizedBox(height: 12),
-          Text(site.description),
-          const SizedBox(height: 12),
-          Text('Coordonnées : ${site.latitude}, ${site.longitude}'),
-          Text('Source : ${site.source}'),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: () => openMap(context),
-            icon: const Icon(Icons.map),
-            label: const Text('Voir sur la carte'),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
