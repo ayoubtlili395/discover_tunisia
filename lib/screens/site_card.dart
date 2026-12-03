@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/site.dart';
 import '../services/favorites_service.dart';
+import '../widgets/site_image.dart';
 import 'site_detail_screen.dart';
 
 IconData iconForCategory(String c) {
@@ -23,7 +24,15 @@ class SiteCard extends StatelessWidget {
         return Card(
           margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: ListTile(
-            leading: CircleAvatar(child: Icon(iconForCategory(site.categorie))),
+            leading: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SiteImage(
+                image: site.image,
+                icon: iconForCategory(site.categorie),
+                width: 60,
+                height: 60,
+              ),
+            ),
             title: Text(site.nom),
             subtitle: Text('${site.gouvernorat} • ${site.categorie}'),
             trailing: IconButton(
